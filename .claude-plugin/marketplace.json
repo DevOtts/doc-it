@@ -10,7 +10,7 @@
     {
       "name": "doc-it",
       "source": "./plugins/doc-it",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": "Which doc may an agent trust? Source tiers, a CLOSEOUT template and lint, and read-only checks for archive, checkout and expiry. Zero dependencies.",
       "author": { "name": "DevOtts", "url": "https://github.com/DevOtts" },
       "homepage": "https://github.com/DevOtts/doc-it",
