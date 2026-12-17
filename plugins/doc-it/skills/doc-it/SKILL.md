@@ -19,9 +19,12 @@ The standard lives in `docs/STANDARD.md` of the doc-it repo. This skill runs its
 | CLOSEOUT template (never copy it, ask for it) | `node doc-it.mjs template closeout` |
 | Is my checkout behind its remote | `node doc-it.mjs check checkout <repo...>` |
 | Durable docs past their `verified:` limit | `node doc-it.mjs check expiry --json` |
+| Is the Markdown the family generated valid OKF | `node doc-it.mjs check okf [paths...] --json` (no paths: ledger and stage folders; exit 1 lists rule, file and line) |
 | Source tier of a claim | `node doc-it.mjs tiers --json` |
 
 Exit codes: 0 clean, 1 findings, 2 config or usage error (missing config says "run doc-it init").
+
+Projects not yet migrated keep their old stage folders (e.g. `.plan-it/`) until `do-it migrate`; `check okf` picks the right one and prints a notice. A durable doc's `verified` is the OKF `{ by, at }` form; the old `verified: YYYY-MM-DD` is still read (STANDARD §5a).
 
 ## How to act on results
 

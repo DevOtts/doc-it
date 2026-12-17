@@ -36,10 +36,10 @@ test('T-K1-07 STANDARD marks every rule DS-1..DS-8 checked or not yet checked', 
   }
 });
 
-test('T-K1-07 manifests: versions 0.1.0, marketplace name doc-it', () => {
+test('T-K1-07 manifests: versions 0.2.0, marketplace name doc-it', () => {
   const m = JSON.parse(fs.readFileSync(path.join(REPO, '.claude-plugin/marketplace.json'), 'utf8'));
   const p = JSON.parse(fs.readFileSync(path.join(REPO, 'plugins/doc-it/.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(m.name, 'doc-it');
-  assert.equal(m.plugins[0].version, '0.1.0');
-  assert.equal(p.version, '0.1.0');
+  assert.equal(m.plugins[0].version, '0.2.0');
+  assert.equal(p.version, '0.2.0');
 });

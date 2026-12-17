@@ -1,4 +1,4 @@
-# doc-it standard v0.1 (2026-11-06)
+# doc-it standard v0.2 (2026-12-17)
 
 Project-neutral. Version 0.1 applies the owner rulings D13 (OWNER-QUESTIONS 1-5, each with its recommendation). A project adopts it by mapping its own folders to the roles in §1; everything else applies unchanged. Defaults are marked and can be overridden per project in `.doc-it/config.json` (written by doc-it's first-run interview). Each rule cites the lesson it comes from (`LEARNINGS.md`).
 
@@ -82,7 +82,33 @@ The six tiers are canonical. Claim ledgers written against the CONTRACT spelling
   - A `dropped` reason needs at least 3 distinct words of 2+ letters; `.`, `no`, `no no no` or a placeholder is refused.
   - Not yet checked: that the rows cover every piece the program lists.
 - **Checkout (DS-6).** `origin` is fetched, then HEAD is compared with `origin/<default>`; behind is exit 1 naming both shas. Uncommitted working-tree changes are reported, not failed.
-- **Expiry (DS-4).** Markdown under the durable role with `verified: YYYY-MM-DD` older than `expiry_days` is reported, as is any doc with no `verified:`. Never rewrites.
+- **Expiry (DS-4).** Markdown under the durable role whose `verified` day is older than `expiry_days` is reported, as is any doc with no readable `verified`. Never rewrites. `verified` is read in both forms (§5a).
+- **OKF (§5a).** `doc-it check okf` reports the five OKF rules below. Read-only, no config needed.
+
+## 5a. OKF compatibility (0.2)
+
+The standard is compatible with the Open Knowledge Format v0.3 (https://okf.md), which the *-it family uses for every Markdown file it generates (do-it one-home CONTRACT section 7).
+
+**`verified`.** A durable doc's `verified:` field maps to the OKF `verified` trust field:
+
+| Form | Example | Meaning |
+|---|---|---|
+| OKF (write this) | `verified: { by: "human:<id>" \| "process:<name>", at: "2026-12-17T09:00:00Z" }`, or a list of such events | who or what confirmed the doc, and when; the latest `at` counts |
+| Old scalar (still read) | `verified: 2026-12-17` | the same as `at: 2026-12-17` with no recorded verifier |
+
+`check expiry` reads both. Never write a `verified` with no real check behind it. Sample frontmatter for a durable doc: `type: Reference`, `title`, `description`, `tags`, `generated: { by, at }`, `verified: { by, at }`. Key names the standard adds go under `x-doc-it-<name>`.
+
+**`check okf` rules** (`doc-it check okf [--root R] [paths...] [--json]`; exit 0 clean, 1 findings, 2 usage):
+
+| Id | Rule |
+|---|---|
+| OKF-1 | the file starts with a line that is exactly `---` and the block closes with another |
+| OKF-2 | the block parses as a YAML mapping: no duplicate keys, no tab indentation, quotes and brackets balance |
+| OKF-3 | `type` is a non-empty string |
+| OKF-4 | `index.md` and `log.md` are reserved: never a concept (no `type`), no frontmatter, except a bundle-root `index.md` |
+| OKF-5 | `log.md` headings `## ` are `YYYY-MM-DD` real dates, newest first |
+
+README, CHANGELOG, SKILL, AGENTS, CLAUDE, CONTRIBUTING and LICENSE files without frontmatter are not concepts and are skipped. Without paths the check scans the ledger (`.agents/history`) and the stage folders that hold generated Markdown (`plan`, `build/reports`, `review/state`, `deploy`, `conclude`), found through the do-it-paths resolver; a project not yet migrated keeps its old folder until `do-it migrate`, and the check reads that one and says so.
 
 ## 6. Not yet in the standard
 

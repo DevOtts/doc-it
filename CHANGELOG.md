@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (2026-12-17)
+
+One-home wave (do-it 1.2.0, CONTRACT v1.0).
+
+- `doc-it check okf [--root R] [paths...] [--json]`: the five rules of CONTRACT section 7 (OKF-1 frontmatter on line 1 and closed, OKF-2 parses as a YAML mapping, OKF-3 non-empty `type`, OKF-4 `index.md`/`log.md` reserved, OKF-5 log dates `YYYY-MM-DD` newest first). Exit 0 clean, 1 findings, 2 usage. Read-only, no config. Without paths it scans the ledger and the stage folders found through the resolver (legacy folder read with a notice).
+- Vendored `plugins/doc-it/lib/do-it-paths.mjs` (byte-identical from do-it 12385e2, module 1.3.0; A5: `DO_IT_PROJECT_DIR` yields to the repository the working directory is in. `check okf` anchors on `--root` or the working directory, never on the host's project dir; notices use `stageNotice()`), golden vectors and runner in `test/paths/`, pinned sha256 test.
+- Standard v0.2, section 5a: a durable doc's `verified:` maps to the OKF `verified` field (`{ by, at }`, or a list; latest `at` wins). `check expiry` reads it and still reads the old scalar `verified: YYYY-MM-DD`.
+- No path of the old stage folders (`.plan-it`, `.taskstate`, `.build-it-reports`) was referenced by doc-it before this release; a grep-gate test keeps it that way.
+
 ## 0.1.0 (2026-11-06)
 
 - Plugin: marketplace `doc-it`, plugin `doc-it`, skill `doc-it`, zero-dependency CLI `scripts/doc-it.mjs` (D11).
