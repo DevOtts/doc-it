@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lintFile, parseYaml, splitFrontmatter } from './okf.mjs';
-import { stageDirActive, ledgerDir } from '../lib/do-it-paths.mjs';
+import { stageDirActive, stageNotice, ledgerDir } from '../lib/do-it-paths.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(HERE, '..', 'templates');
@@ -644,7 +644,8 @@ function cmdCheckOkf(flags, paths) {
       const act = stageDirActive(stage, { ...opts, kind });
       add(act.dir);
       (act.readOnly || []).forEach(add);
-      if (act.legacy) notices.push(`legacy folder ${act.dir} in use \u2014 run do-it migrate`);
+      const note = stageNotice(act);
+      if (note) notices.push(note);
     }
   }
   const files = []; // { abs, bundleRoot }
