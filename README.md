@@ -4,7 +4,7 @@ The documentation companion of the DevOtts *-it harness (do-it, prompt-it, plan-
 
 | Field | Value |
 |---|---|
-| Status | **0.1.0.** Standard v0.1 and the first checks (DS-3, DS-4, DS-6, board age of DS-2) |
+| Status | **0.2.0.** Standard v0.2 (OKF-compatible `verified`), the first checks (DS-3, DS-4, DS-6, board age of DS-2) and `check okf` |
 | Repo | `DevOtts/doc-it` |
 | Owner rulings | do-it 1.1 DECISIONS D11-D14, R2, R4, R5 (2026-11-06) |
 
@@ -41,6 +41,7 @@ Or run the CLI directly: `node scripts/doc-it.mjs <command>` (Node 18+, no depen
 | `doc-it check closeout <file>` | lint a CLOSEOUT: shipped needs evidence, dropped a reason, carried a backlog link | 0 / 1 / 2 |
 | `doc-it check checkout <repo...>` | HEAD vs `origin/<default>`; behind names both shas (DS-6) | 0 / 1 / 2 |
 | `doc-it check expiry [--root R] [--json]` | durable docs with `verified:` older than `expiry_days` (default 60); report only (DS-4) | 0 / 1 / 2 |
+| `doc-it check okf [--root R] [paths...] [--json]` | OKF v0.3 conformance of generated Markdown: frontmatter on line 1, parses, non-empty `type`, reserved `index.md`/`log.md`, log dates newest first (OKF-1..5) | 0 / 1 / 2 |
 | `doc-it tiers --json` | the six source tiers with `aliases`, `fact_ok` and a top-level alias map | 0 |
 | `doc-it tiers resolve "<cell>"` | resolve a ledger Tier cell (`+`-joined, optional qualifier); unknown part exits 1 | 0 / 1 |
 | `doc-it template closeout` | prints the CLOSEOUT template | 0 |
@@ -57,9 +58,13 @@ Find the CLI in this order, and invoke it as `node <path> <args>`:
 
 Stable names: `check archive --json`, `check closeout <file>`, `check checkout`, `check expiry`, `tiers --json`, `template closeout`. Never copy doc-it's rules, tier list or template.
 
+## Where files go
+
+doc-it keeps only `.doc-it/config.json` (unchanged, out of the one-home move). `check okf` reads what the other stages generate through the vendored `do-it-paths` resolver: the ledger `.agents/history/`, and under `.do-it/` the folders `plan`, `build/reports`, `review/state`, `deploy` and `conclude`. Projects not yet migrated keep their old folders until `do-it migrate`; the check picks the right one and prints a notice.
+
 ## Files
 
-- `docs/STANDARD.md`: the standard (v0.1). Project-neutral.
+- `docs/STANDARD.md`: the standard (v0.2). Project-neutral.
 - `docs/LEARNINGS.md`: the lessons the standard comes from. Append-only.
 - `docs/OWNER-QUESTIONS.md`: what the owner must ratify before v1.
 

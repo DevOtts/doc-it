@@ -6,6 +6,8 @@ import readline from 'node:readline';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { lintFile, parseYaml, splitFrontmatter } from './okf.mjs';
+import { stageDirActive, ledgerDir } from '../lib/do-it-paths.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(HERE, '..', 'templates');
@@ -52,6 +54,7 @@ Commands:
   check closeout <file>      DS-3: lint a CLOSEOUT.md
   check checkout <repo...>   DS-6: compare HEAD and working tree with origin/<default>
   check expiry               DS-4: durable docs whose verified: date is too old (report only)
+  check okf [paths...]       OKF v0.3 conformance of generated Markdown (frontmatter, type, reserved names, log dates)
   tiers --json               the source tier enum (STANDARD section 2)
   template closeout          print the CLOSEOUT template
 
@@ -74,6 +77,11 @@ dropped reason must have at least 3 distinct words of 2+ letters ("." or "no no 
 For each repo: fetch origin (unless --no-fetch), compare HEAD with origin/<default>. Exit 1 when behind, naming the local and remote sha. Also reports uncommitted changes in the working tree.`,
   expiry: `doc-it check expiry [--root <dir>] [--today YYYY-MM-DD] [--expiry-days N] [--json]
 Report only; never rewrites. Scans markdown under the durable role for verified: older than expiry_days (default 60) and docs with no verified:. Exit 0 / 1 / 2.`,
+  okf: `doc-it check okf [--root <dir>] [paths...] [--json]
+Checks that Markdown the *-it family generates is OKF v0.3 (one-home CONTRACT section 7). No config needed; read-only.
+Paths are files or folders (relative to --root). Without paths it checks the folders the stages write, found through the do-it-paths resolver: the ledger (.agents/history), plan, build/reports, review/state, deploy and conclude (an old folder that is still in use is read and a notice is printed). Each folder you pass is a bundle root; names that start with "." below it and symlinks are not part of the bundle.
+Rules: OKF-1 the file starts with a line that is exactly --- and the block closes; OKF-2 the block parses as a YAML mapping (no duplicate keys, no tab indentation); OKF-3 type is a non-empty string; OKF-4 index.md and log.md are never concepts and have no frontmatter (only a bundle-root index.md may have it); OKF-5 log.md "## " headings are YYYY-MM-DD, newest first. README.md, CHANGELOG.md, SKILL.md, AGENTS.md, CLAUDE.md, CONTRIBUTING.md and LICENSE.md without frontmatter are skipped (not concepts).
+Exit 0 clean, 1 findings, 2 usage error (a path that does not exist).`,
   tiers: `doc-it tiers [--json]   print the six source tiers with aliases and fact_ok.\ndoc-it tiers resolve "<cell>"   resolve a ledger Tier cell ('+'-joined parts, optional (qualifier)); exit 1 naming an unknown part.`,
   template: `doc-it template closeout   print the CLOSEOUT template.`,
 };
@@ -557,6 +565,21 @@ function walkMd(dir, acc = []) {
   }
   return acc;
 }
+// STANDARD section 4a: a durable doc's `verified` is either the old scalar date (`verified: YYYY-MM-DD`) or the OKF form
+// (`verified: { by, at }`, or a list of them; the latest `at` counts). Returns the YYYY-MM-DD day, or null.
+function verifiedDate(text) {
+  const sp = splitFrontmatter(text);
+  if (sp.fm !== undefined) {
+    try {
+      const v = parseYaml(sp.fm, 1).verified;
+      const events = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [v];
+      const days = events.map((e) => (e && typeof e === 'object' ? e.at : e)).map((a) => String(a ?? '').match(/^(\d{4}-\d{2}-\d{2})/)).filter(Boolean).map((m) => m[1]).sort();
+      if (days.length) return days[days.length - 1];
+    } catch { /* not YAML we can read: fall back to the line match below */ }
+  }
+  const m = text.split('\n').slice(0, 40).join('\n').match(/^verified:\s*["']?(\d{4}-\d{2}-\d{2})/m);
+  return m ? m[1] : null;
+}
 function cmdCheckExpiry(flags) {
   const root = path.resolve(flags.root || process.cwd());
   const cfg = loadConfig(root);
@@ -570,12 +593,11 @@ function cmdCheckExpiry(flags) {
     for (const f of files) {
       let text; try { text = readRegular(f); } catch (e) { if (e instanceof Unreadable) { res.missing_verified.push(path.relative(root, f)); continue; } throw e; }
       if (text === null) continue;
-      const head = text.split('\n').slice(0, 40).join('\n');
-      const m = head.match(/^verified:\s*["']?(\d{4}-\d{2}-\d{2})/m);
       const rel = path.relative(root, f);
-      if (!m) { res.missing_verified.push(rel); continue; }
-      const age = Math.floor((today - Date.parse(m[1] + 'T00:00:00Z')) / 86400000);
-      if (age > days) res.expired.push({ path: rel, verified: m[1], age_days: age });
+      const date = verifiedDate(text);
+      if (!date) { res.missing_verified.push(rel); continue; }
+      const age = Math.floor((today - Date.parse(date + 'T00:00:00Z')) / 86400000);
+      if (age > days) res.expired.push({ path: rel, verified: date, age_days: age });
     }
   }
   const n = res.expired.length + res.missing_verified.length;
@@ -588,6 +610,73 @@ function cmdCheckExpiry(flags) {
   return n ? 1 : 0;
 }
 
+
+// ---------- check okf ----------
+const OKF_STAGE_DIRS = [['plan'], ['build', 'reports'], ['review', 'state'], ['deploy'], ['conclude']]; // [stage, kind?]
+function okfWalk(dir, acc = []) {
+  let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return acc; }
+  ents.sort((a, b) => (a.name < b.name ? -1 : 1));
+  for (const e of ents) {
+    if (e.name.startsWith('.') || e.name === 'node_modules' || e.isSymbolicLink()) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) okfWalk(p, acc); else if (e.isFile() && /\.md$/i.test(e.name)) acc.push(p);
+  }
+  return acc;
+}
+function cmdCheckOkf(flags, paths) {
+  const root = path.resolve(flags.root || process.cwd());
+  if (!isDir(root)) throw new Usage(`--root ${root} is not a folder`);
+  let targets = []; // { dir | file, bundle }
+  const notices = [];
+  if (paths.length) {
+    for (const p of paths) {
+      const a = abs(root, p);
+      if (isDir(a)) targets.push({ dir: a });
+      else if (isFile(a)) targets.push({ file: a });
+      else throw new Usage(`path not found: ${p}`);
+    }
+  } else {
+    const opts = { project: root, cwd: root };
+    const seen = new Set();
+    const add = (d) => { if (d && !seen.has(d) && isDir(d)) { seen.add(d); targets.push({ dir: d }); } };
+    add(ledgerDir(opts));
+    for (const [stage, kind] of OKF_STAGE_DIRS) {
+      const act = stageDirActive(stage, { ...opts, kind });
+      add(act.dir);
+      (act.readOnly || []).forEach(add);
+      if (act.legacy) notices.push(`legacy folder ${act.dir} in use \u2014 run do-it migrate`);
+    }
+  }
+  const files = []; // { abs, bundleRoot }
+  for (const t of targets) {
+    if (t.file) files.push({ abs: t.file, bundleRoot: path.dirname(t.file) === root });
+    else for (const f of okfWalk(t.dir)) files.push({ abs: f, bundleRoot: path.dirname(f) === t.dir });
+  }
+  const realRoot = (() => { try { return fs.realpathSync(root); } catch { return root; } })();
+  const shown = (p) => { let r = path.relative(root, p); if (r.startsWith('..')) r = path.relative(realRoot, p); return r || p; };
+  const res = { root, checked: 0, concepts: 0, skipped: [], findings: [] };
+  const seenFiles = new Set();
+  for (const f of files) {
+    if (seenFiles.has(f.abs)) continue; seenFiles.add(f.abs);
+    const rel = shown(f.abs);
+    let text;
+    try { text = readRegular(f.abs); } catch (e) { if (e instanceof Unreadable) { res.checked++; res.findings.push({ rule: 'OKF-1', path: rel, line: 1, message: `cannot be read: ${e.message}` }); continue; } throw e; }
+    if (text === null) continue;
+    res.checked++;
+    const r = lintFile(f.abs, text, { bundleRoot: f.bundleRoot });
+    if (r.skipped) res.skipped.push(rel);
+    if (r.concept) res.concepts++;
+    for (const x of r.findings) res.findings.push({ rule: x.rule, path: rel, line: x.line, message: x.message });
+  }
+  notices.forEach(err);
+  if (flags.json) out(JSON.stringify(res, null, 2));
+  else {
+    res.findings.forEach((x) => out(`${x.rule} ${x.path}:${x.line}: ${x.message}`));
+    out(res.findings.length ? `${res.findings.length} finding(s) in ${res.checked} file(s)` : `clean (${res.checked} file(s), ${res.concepts} concept(s))`);
+  }
+  return res.findings.length ? 1 : 0;
+}
+
 // ---------- tiers / template ----------
 function cmdTiers(flags, pos) {
   if (pos[0] === 'resolve') {
@@ -597,7 +686,7 @@ function cmdTiers(flags, pos) {
     out(JSON.stringify({ parts: r.parts }, null, 2));
     return 0;
   }
-  if (flags.json) out(JSON.stringify({ version: '0.1.0', tiers: TIERS.map((t) => t.id), details: TIERS, aliases: ALIASES }, null, 2));
+  if (flags.json) out(JSON.stringify({ version: '0.2.0', tiers: TIERS.map((t) => t.id), details: TIERS, aliases: ALIASES }, null, 2));
   else TIERS.forEach((t) => out(`${t.id}\t${t.format}${t.aliases.length ? `\t(aliases: ${t.aliases.join(', ')})` : ''}`));
   return 0;
 }
@@ -619,11 +708,12 @@ async function main(argv) {
     case 'tiers': return flags.help ? helpFor('tiers') : cmdTiers(flags, pos.slice(1));
     case 'template': return flags.help ? helpFor('template') : cmdTemplate(pos.slice(1));
     case 'check':
-      if (!sub) { if (flags.help) return helpFor('main'); throw new Usage('usage: doc-it check <archive|closeout|checkout|expiry>'); }
+      if (!sub) { if (flags.help) return helpFor('main'); throw new Usage('usage: doc-it check <archive|closeout|checkout|expiry|okf>'); }
       if (sub === 'archive') return flags.help ? helpFor('archive') : cmdCheckArchive(flags);
       if (sub === 'closeout') return flags.help ? helpFor('closeout') : cmdCheckCloseout(flags, pos.slice(2));
       if (sub === 'checkout') return flags.help ? helpFor('checkout') : cmdCheckCheckout(flags, pos.slice(2));
       if (sub === 'expiry') return flags.help ? helpFor('expiry') : cmdCheckExpiry(flags);
+      if (sub === 'okf') return flags.help ? helpFor('okf') : cmdCheckOkf(flags, pos.slice(2));
       throw new Usage(`unknown check "${sub}"`);
     default: throw new Usage(`unknown command "${cmd}"`);
   }
