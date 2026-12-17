@@ -41,3 +41,17 @@ test('K1-07 tiers --json prints the six tiers (also T-K1-08 local half)', () => 
   assert.equal(r.code, 0);
   assert.deepEqual(JSON.parse(r.out).tiers, ['live', 'code', 'generated', 'durable', 'program', 'pointer']);
 });
+
+test('one-home: OKF verified { by, at } (single or list, latest at wins) is read next to the old scalar form', () => {
+  const root = tmp();
+  try {
+    config(root, { roles: { durable: ['ref'] }, expiry_days: 60 });
+    write(path.join(root, 'ref/okf-old.md'), '---\ntype: Reference\nverified: { by: "human:x", at: "2026-09-10T08:00:00Z" }\n---\n');
+    write(path.join(root, 'ref/okf-list.md'), '---\ntype: Reference\nverified:\n  - { by: "human:x", at: "2026-01-01" }\n  - { by: "process:nightly", at: "2026-11-01T02:00:00Z" }\n---\n');
+    write(path.join(root, 'ref/scalar.md'), '---\nstatus: current\nverified: 2026-11-01\n---\n');
+    write(path.join(root, 'ref/none.md'), '---\ntype: Reference\nverified: { by: "human:x" }\n---\n');
+    const j = JSON.parse(run(['check', 'expiry', '--root', root, '--today', '2026-11-10', '--json']).out);
+    assert.deepEqual(j.expired.map((e) => [e.path, e.verified]), [['ref/okf-old.md', '2026-09-10']]);
+    assert.deepEqual(j.missing_verified, ['ref/none.md']);
+  } finally { rm(root); }
+});
