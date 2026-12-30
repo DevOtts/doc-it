@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-29)
+
+- SessionStart hook `menu-visibility.mjs` (the same file the other companions ship): while do-it is installed and enabled, `/doc-it:doc-it` leaves the slash menu, because do-it 1.3.1 offers it as `/do-it:doc`. A standalone install keeps its command. `IT_COMPANION_MENU=show|hide` overrides.
+- No check changed.
+
 ## 0.2.0 (2026-12-17)
 
 One-home wave (do-it 1.2.0, CONTRACT v1.0).

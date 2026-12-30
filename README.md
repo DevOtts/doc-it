@@ -4,7 +4,7 @@ The documentation companion of the DevOtts *-it harness (do-it, prompt-it, plan-
 
 | Field | Value |
 |---|---|
-| Status | **0.2.0.** Standard v0.2 (OKF-compatible `verified`), the first checks (DS-3, DS-4, DS-6, board age of DS-2) and `check okf` |
+| Status | **0.2.1.** Standard v0.2 (OKF-compatible `verified`), the first checks (DS-3, DS-4, DS-6, board age of DS-2) and `check okf` |
 | Repo | `DevOtts/doc-it` |
 | Owner rulings | do-it 1.1 DECISIONS D11-D14, R2, R4, R5 (2026-11-06) |
 
@@ -25,10 +25,16 @@ A consumer that finds doc-it missing says so in its report. It never skips silen
 
 ## Install
 
+With do-it (1.3.1 or later) you already have it: do-it installs doc-it as a dependency, and you call it as `/do-it:doc`.
+
+On its own:
+
 ```
 /plugin marketplace add DevOtts/doc-it
 /plugin install doc-it@doc-it
 ```
+
+While do-it is enabled, doc-it hides its own `/doc-it:doc-it` entry from the slash menu, so it shows once, as `/do-it:doc`. Without do-it the entry stays. `IT_COMPANION_MENU=show` brings it back.
 
 Or run the CLI directly: `node scripts/doc-it.mjs <command>` (Node 18+, no dependencies).
 

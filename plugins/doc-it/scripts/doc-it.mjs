@@ -687,7 +687,7 @@ function cmdTiers(flags, pos) {
     out(JSON.stringify({ parts: r.parts }, null, 2));
     return 0;
   }
-  if (flags.json) out(JSON.stringify({ version: '0.2.0', tiers: TIERS.map((t) => t.id), details: TIERS, aliases: ALIASES }, null, 2));
+  if (flags.json) out(JSON.stringify({ version: '0.2.1', tiers: TIERS.map((t) => t.id), details: TIERS, aliases: ALIASES }, null, 2));
   else TIERS.forEach((t) => out(`${t.id}\t${t.format}${t.aliases.length ? `\t(aliases: ${t.aliases.join(', ')})` : ''}`));
   return 0;
 }
